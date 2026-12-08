@@ -1,0 +1,93 @@
+# talkapp on a Raspberry Pi (deployed from a dev PC with deploy.sh).
+# Public over Tailscale Funnel: https://talk.<tailnet>.ts.net. No router port, no domain.
+#   ts       its own Tailscale node "talk" (userspace, Funnel only; NOT the homelab VPN node)
+#   app      Node signaling + text chat, port 8787 inside the ts namespace
+#   turn     coturn relay for voice when two PCs can't connect directly;
+#            reached as TURNS on Funnel port 10000 (TLS ends in ts, plain TCP to 127.0.0.1:3478)
+# app and turn share ts's network namespace, so nothing is published on the Pi or the LAN.
+# Secrets: .env (JWT_SECRET, SIGNUP_KEY, TURN_SECRET), written by setup.sh. Data: ./data/data.json
+services:
+  ts:
+    image: tailscale/tailscale:v1.102.5
+    container_name: talk-ts
+    hostname: talk
+    restart: unless-stopped
+    environment:
+      - TS_HOSTNAME=talk
+      # Already logged in (state in ./ts-state): don't re-run "tailscale up" on every start
+      - TS_AUTH_ONCE=true
+      - TS_STATE_DIR=/var/lib/tailscale
+      - TS_USERSPACE=true
+      - TS_SERVE_CONFIG=/config/serve.json
+      - TS_EXTRA_ARGS=--accept-dns=false
+    volumes:
+      - ./ts-state:/var/lib/tailscale
+      - ./serve.json:/config/serve.json:ro
+    mem_limit: 128m
+    logging:
+      driver: json-file
+      options: { max-size: "5m", max-file: "2" }
+    networks:
+      talk:
+        ipv4_address: 172.31.77.2
+
+  app:
+    build: ./server
+    image: homelab/talkapp:local
+    container_name: talkapp
+    restart: unless-stopped
+    network_mode: service:ts
+    depends_on: [ts]
+    environment:
+      - TZ=Europe/Stockholm
+      - JWT_SECRET=${JWT_SECRET}
+      - SIGNUP_KEY=${SIGNUP_KEY}
+      - TURN_SECRET=${TURN_SECRET}
+      - TURN_URLS=${TURN_URLS}
+    volumes:
+      - ./data:/app/data
+    mem_limit: 128m
+    logging:
+      driver: json-file
+      options: { max-size: "5m", max-file: "2" }
+
+  turn:
+    image: coturn/coturn:4.6.3
+    container_name: talk-turn
+    restart: unless-stopped
+    network_mode: service:ts
+    depends_on: [ts]
+    # Relay only between its own allocations (both callers on this relay):
+    # every other peer address is denied, so it can't be used to reach the LAN or the internet.
+    command:
+      - --listening-ip=127.0.0.1
+      - --listening-port=3478
+      - --relay-ip=172.31.77.2
+      - --min-port=49160
+      - --max-port=49200
+      - --no-udp
+      - --no-tls
+      - --no-dtls
+      - --use-auth-secret
+      - --static-auth-secret=${TURN_SECRET}
+      - --realm=talkapp
+      - --fingerprint
+      - --no-cli
+      - --no-multicast-peers
+      - --denied-peer-ip=0.0.0.0-255.255.255.255
+      - --allowed-peer-ip=172.31.77.2
+      - --total-quota=40
+      - --no-software-attribute
+      - --log-file=stdout
+      - --simple-log
+    mem_limit: 64m
+    logging:
+      driver: json-file
+      options: { max-size: "5m", max-file: "2" }
+
+networks:
+  talk:
+    name: talk
+    ipam:
+      config:
+        - subnet: 172.31.77.0/24

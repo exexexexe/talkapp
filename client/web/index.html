@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8" />
+<!-- Messages are user content rendered as HTML: even if escaping ever slips, no script can run. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' http: https: blob: data:; connect-src http: https: ws: wss:; media-src 'self' blob: mediastream:" />
+<title>TalkApp</title>
+<link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+
+  <!-- ================= LOGIN / CONNECT SCREEN ================= -->
+  <div id="login-screen" class="screen">
+    <div class="login-box">
+      <h1>TalkApp</h1>
+      <p class="sub" id="login-sub">Welcome back</p>
+      <input id="username" placeholder="Username" autocomplete="username" />
+      <input id="password" type="password" placeholder="Password" autocomplete="current-password" />
+      <input id="invite" class="hidden" placeholder="Invite code (ask a friend for one)" />
+      <button id="btn-auth" class="wide">Log in</button>
+      <p id="login-error" class="error"></p>
+      <p class="login-switch"><span id="switch-text">New here?</span> <a href="#" id="btn-switch">Create an account</a></p>
+      <p class="login-server">Server: <span id="server-label"></span> · <a href="#" id="btn-change-server">change</a></p>
+      <input id="server-url" class="hidden" placeholder="Server address, e.g. https://talk.example.com" />
+    </div>
+  </div>
+
+  <!-- ================= MAIN APP ================= -->
+  <div id="app-screen" class="screen hidden">
+    <div id="server-rail">
+      <div id="dm-home" class="server-icon" title="Direct messages">@</div>
+      <div class="rail-sep"></div>
+      <div id="server-list"></div>
+      <button id="btn-add-server" title="Create or join a server">+</button>
+    </div>
+
+    <div id="channel-col">
+      <div id="server-name">—</div>
+      <div id="invite-hint"></div>
+      <div id="channel-list"></div>
+      <div id="voice-status" class="hidden">
+        <span id="voice-status-text">Voice connected</span>
+        <button id="btn-mute">Mute</button>
+        <button id="btn-leave-voice">Leave</button>
+      </div>
+      <div id="me-bar">
+        <div id="me-card" title="Profile and settings"></div>
+        <button id="btn-settings" class="icon-btn" title="Settings">⚙</button>
+      </div>
+    </div>
+
+    <div id="main-col">
+      <div id="channel-header">
+        <span id="channel-title">#</span>
+        <button id="btn-call" class="hidden">Call</button>
+      </div>
+      <div id="messages"></div>
+      <div id="composer-row">
+        <div id="pending" class="hidden"></div>
+        <div id="composer-box">
+          <button id="btn-attach" class="icon-btn" title="Add images (or paste / drop them)">+</button>
+          <textarea id="composer" rows="1" placeholder="Message"></textarea>
+        </div>
+        <input id="file-input" type="file" accept="image/png,image/jpeg,image/webp,image/gif" multiple hidden />
+        <div id="composer-foot"><span id="typing"></span><span id="composer-error"></span></div>
+      </div>
+      <div id="drop-hint" class="hidden">Drop images to send</div>
+    </div>
+
+    <div id="member-col" class="hidden"></div>
+  </div>
+
+  <!-- ================= MODALS ================= -->
+  <div id="modal-backdrop" class="hidden">
+    <div id="modal-add-server" class="modal hidden">
+      <h3>Create a server</h3>
+      <input id="new-server-name" placeholder="Server name" />
+      <button id="btn-create-server">Create</button>
+      <hr/>
+      <h3>Join with invite code</h3>
+      <input id="invite-code" placeholder="Invite code" />
+      <button id="btn-join-server">Join</button>
+      <button id="btn-close-modal" class="secondary">Close</button>
+    </div>
+
+    <div id="modal-profile" class="modal profile-card hidden"></div>
+
+    <div id="modal-settings" class="modal wide hidden">
+      <div class="tabs">
+        <button class="tab active" data-tab="profile">Profile</button>
+        <button class="tab" data-tab="app">App</button>
+      </div>
+
+      <div id="tab-profile" class="tab-page">
+        <div class="profile-edit">
+          <div id="avatar-edit" title="Change avatar"></div>
+          <div class="grow">
+            <label>Display name<input id="set-display" maxlength="32" /></label>
+            <label>Status
+              <select id="set-status">
+                <option value="online">Online</option>
+                <option value="away">Away</option>
+                <option value="dnd">Do not disturb (no notifications)</option>
+              </select>
+            </label>
+          </div>
+        </div>
+        <div class="row-actions">
+          <button id="btn-avatar-change" class="secondary small">Change avatar</button>
+          <button id="btn-avatar-remove" class="secondary small">Remove avatar</button>
+        </div>
+        <label>Custom status<input id="set-status-text" maxlength="60" placeholder="What are you up to?" /></label>
+        <label>About me<textarea id="set-bio" maxlength="190" rows="3"></textarea></label>
+        <label class="inline">Profile colour
+          <input id="set-accent" type="color" />
+          <button id="btn-accent-clear" class="secondary small">Default</button>
+        </label>
+        <input id="avatar-input" type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden />
+      </div>
+
+      <div id="tab-app" class="tab-page hidden">
+        <label class="inline">App colour <input id="app-accent" type="color" /></label>
+        <label>Message layout
+          <select id="app-density">
+            <option value="cozy">Cozy (avatars, grouped)</option>
+            <option value="compact">Compact (one line per message)</option>
+          </select>
+        </label>
+        <label>Text size <span id="app-font-val"></span><input id="app-font" type="range" min="12" max="18" step="1" /></label>
+        <label>Notifications
+          <select id="app-notify">
+            <option value="all">All messages</option>
+            <option value="mentions">DMs, calls and @mentions</option>
+            <option value="off">Off</option>
+          </select>
+        </label>
+        <div id="hwaccel-row" class="hidden">
+          <label class="inline"><input id="app-hwaccel" type="checkbox" /> Hardware acceleration</label>
+          <p class="hint">Off saves about 85 MB of RAM. Turn it on only if scrolling stutters.
+            <button id="btn-restart" class="secondary small hidden">Restart to apply</button></p>
+        </div>
+        <p class="hint">App settings are saved on this PC only and apply right away.</p>
+      </div>
+
+      <p id="settings-error" class="error"></p>
+      <div class="modal-actions">
+        <button id="btn-logout" class="danger">Log out</button>
+        <span class="grow"></span>
+        <button id="btn-settings-close" class="secondary">Close</button>
+        <button id="btn-settings-save">Save profile</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="lightbox" class="hidden"><img alt="" /></div>
+
+  <script src="renderer.js"></script>
+</body>
+</html>

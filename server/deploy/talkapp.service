@@ -1,0 +1,18 @@
+[Unit]
+Description=TalkApp server
+After=network.target
+
+[Service]
+Type=simple
+# Adjust this path if you put the code somewhere other than /opt/talkapp
+WorkingDirectory=/opt/talkapp/server
+ExecStart=/usr/bin/node index.js
+Restart=always
+RestartSec=3
+Environment=PORT=8787
+# Change this to something long and random before going live
+Environment=JWT_SECRET=CHANGE-THIS-TO-SOMETHING-LONG-AND-RANDOM
+User=talkapp
+
+[Install]
+WantedBy=multi-user.target

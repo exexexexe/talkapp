@@ -1,0 +1,18 @@
+{
+  "name": "talkapp-server",
+  "version": "1.1.0",
+  "description": "Minimal self-hosted voice+text chat server (signaling + rooms)",
+  "license": "MIT",
+  "repository": "github:exexexexe/talkapp",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js"
+  },
+  "dependencies": {
+    "express": "^4.19.2",
+    "ws": "^8.17.0",
+    "bcryptjs": "^2.4.3",
+    "jsonwebtoken": "^9.0.2",
+    "cors": "^2.8.5"
+  }
+}
